@@ -1,8 +1,8 @@
 {
-  "build": "202511080206",
-  "data": "07/11/2025, 23h06min",
+  "build": "202611161510",
+  "data": "16/11/2026, 12h10min",
   "autor": "Nelson Ferreira",
-  "mensagem": "Update links.txt",
-  "execucao": "38",
+  "mensagem": "Add new link for PDF to PPTX converter",
+  "execucao": "39",
   "branch": "main"
 }

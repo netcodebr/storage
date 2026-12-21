@@ -1,10 +1,7 @@
 https://netcodebr.github.io/netcodbr
-https://netcodebr.github.io/marinha/PDF
-https://netcodebr.github.io/marinha/OS
-https://netcodebr.github.io/marinha/CLIMA
-https://netcodebr.github.io/marinha/DAY
-https://netcodebr.github.io/vtrteste
-https://netcodebr.github.io/repositorio/FIREBASE
-https://netcodebr.github.io/repositorio/ICONESPWA
-https://netcodebr.github.io/repositorio/VELOCIMETRO
-https://netcodebr.github.io/online/on/conversor-pdf-pptx.html
+https://netcodebr.github.io/online/
+https://netcodebr.github.io/online/iptv2026
+https://netcodebr.github.io/online/radio4fm
+https://netcodebr.github.io/online/radiofm
+https://netcodebr.github.io/online/solbrasil
+https://netcodebr.github.io/online/conversorpdfpptx

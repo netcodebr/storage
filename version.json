@@ -1,8 +1,8 @@
 {
-  "build": "202612211927",
-  "data": "21/12/2026, 16h27min",
+  "build": "202612211928",
+  "data": "21/12/2026, 16h28min",
   "autor": "Nelson Ferreira",
-  "mensagem": "Replace old links with new online resources",
-  "execucao": "41",
+  "mensagem": "Update links in linksoff.txt",
+  "execucao": "42",
   "branch": "main"
 }

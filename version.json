@@ -1,8 +1,8 @@
 {
-  "build": "202612211928",
-  "data": "21/12/2026, 16h28min",
+  "build": "202612211929",
+  "data": "21/12/2026, 16h29min",
   "autor": "Nelson Ferreira",
-  "mensagem": "Update links in linksoff.txt",
-  "execucao": "42",
+  "mensagem": "Remove duplicate links from linksoff.txt",
+  "execucao": "44",
   "branch": "main"
 }

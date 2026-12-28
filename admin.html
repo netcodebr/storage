@@ -80,9 +80,6 @@
     button:hover { background: #0060d6; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
 
-    button.perigo { background: #7f1d1d; }
-    button.perigo:hover { background: #991b1b; }
-
     button.secundario {
       background: transparent;
       border: 1px solid var(--cor-borda);
@@ -189,10 +186,10 @@
         <button id="btn-conectar">Conectar</button>
       </div>
       <p class="aviso-seguranca">
-        Use um token com permissão <strong>Contents: Read and write</strong>, limitado somente ao repositório <strong>netcodebr/storage</strong>.
+        Use um token fine-grained com <strong>Contents: Read and write</strong>, limitado somente ao repositório <strong>netcodebr/storage</strong>.
         Ele fica apenas nesta aba e some ao fechá-la.
       </p>
-      <div id="msg-token" class="mensagem"></div>
+      <div id="msg-token" class="mensagem" role="status"></div>
     </section>
 
     <!-- Etapa 2: editor -->
@@ -215,7 +212,7 @@
         </div>
       </div>
 
-      <div id="msg-editor" class="mensagem"></div>
+      <div id="msg-editor" class="mensagem" role="status"></div>
     </section>
 
   </main>
@@ -226,22 +223,29 @@
     // =============================
     const OWNER = "netcodebr";
     const REPO = "storage";
+    const FULL_NAME = `${OWNER}/${REPO}`;
     const BRANCH = "main";
     const ARQUIVO = "links.txt";
-    const API = `https://api.github.com/repos/${OWNER}/${REPO}/contents/${ARQUIVO}`;
+    const API_REPO = `https://api.github.com/repos/${FULL_NAME}`;
+    const API_ARQUIVO = `${API_REPO}/contents/${ARQUIVO}`;
+    const API_MEUS_REPOS = "https://api.github.com/user/repos?per_page=2";
     const CHAVE_TOKEN = "ghToken";
+    const PADRAO_TOKEN = /^github_pat_[A-Za-z0-9_]{20,}$/;
 
     // =============================
     // 🧰 ESTADO
     // =============================
     const estado = {
-      sha: null,            // SHA atual do arquivo no GitHub (necessário para salvar)
-      original: [],         // Lista como veio do GitHub
-      atual: []             // Lista em edição
+      sha: null,
+      original: [],
+      atual: []
     };
 
     const $ = id => document.getElementById(id);
 
+    // =============================
+    // 🧹 UTILITÁRIOS
+    // =============================
     function escaparHtml(texto) {
       return String(texto).replace(/[&<>"']/g, c => ({
         "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
@@ -268,7 +272,7 @@
       }
     }
 
-    // Converte texto UTF-8 <-> base64 (atob/btoa sozinhos não lidam com acentos)
+    // Converte base64 <-> UTF-8 (atob/btoa sozinhos não lidam com acentos)
     function decodificarBase64(b64) {
       const bin = atob(b64.replace(/\n/g, ""));
       const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
@@ -297,15 +301,23 @@
       return resultado;
     }
 
+    // =============================
+    // 🔐 TOKEN
+    // =============================
     function tokenAtual() {
       try { return sessionStorage.getItem(CHAVE_TOKEN); } catch { return null; }
     }
 
-    async function chamarApi(opcoes = {}, url = API) {
-      const token = tokenAtual();
-      if (!token) throw new Error("Conecte com um token primeiro.");
+    function guardarToken(token) {
+      try { sessionStorage.setItem(CHAVE_TOKEN, token); } catch { /* ignora */ }
+    }
 
-      const resposta = await fetch(url, {
+    function apagarToken() {
+      try { sessionStorage.removeItem(CHAVE_TOKEN); } catch { /* ignora */ }
+    }
+
+    async function requisicao(url, token, opcoes = {}) {
+      return fetch(url, {
         ...opcoes,
         headers: {
           "Accept": "application/vnd.github+json",
@@ -314,10 +326,78 @@
           ...(opcoes.headers || {})
         }
       });
+    }
+
+    // Valida o token antes de liberar o editor:
+    // 1) precisa ser fine-grained;
+    // 2) precisa ver o storage com permissão de escrita;
+    // 3) não pode enxergar nenhum outro repositório.
+    async function validarToken(token) {
+      if (!PADRAO_TOKEN.test(token)) {
+        return { ok: false, motivo: "Use um token fine-grained (começa com github_pat_). Tokens clássicos não são aceitos." };
+      }
+
+      let repo;
+      try {
+        repo = await requisicao(API_REPO, token);
+      } catch {
+        return { ok: false, motivo: "Não foi possível falar com o GitHub. Verifique a conexão." };
+      }
+
+      if (repo.status === 401) return { ok: false, motivo: "Token inválido ou expirado." };
+      if (repo.status === 404) return { ok: false, motivo: "Este token não tem acesso ao repositório storage." };
+      if (!repo.ok) return { ok: false, motivo: `Erro ${repo.status} ao validar o token.` };
+
+      const dadosRepo = await repo.json();
+      if (dadosRepo.full_name !== FULL_NAME) {
+        return { ok: false, motivo: "Este token não dá acesso ao repositório storage." };
+      }
+      if (dadosRepo.permissions?.push !== true) {
+        return { ok: false, motivo: "Este token não tem permissão de escrita (Contents: Read and write) no storage." };
+      }
+
+      // Lista os repositórios que o token enxerga (pede 2 para saber se há mais de um)
+      let lista;
+      try {
+        const meus = await requisicao(API_MEUS_REPOS, token);
+        if (!meus.ok) return { ok: false, motivo: `Erro ${meus.status} ao conferir os repositórios do token.` };
+        lista = await meus.json();
+      } catch {
+        return { ok: false, motivo: "Não foi possível conferir os repositórios do token." };
+      }
+
+      if (!Array.isArray(lista) || lista.length !== 1 || lista[0].full_name !== FULL_NAME) {
+        return {
+          ok: false,
+          motivo: "Este token dá acesso a outros repositórios. Crie um token limitado somente ao storage."
+        };
+      }
+
+      return { ok: true };
+    }
+
+    // Usa o token guardado na sessão
+    async function chamarApi(opcoes = {}, url = API_ARQUIVO) {
+      const token = tokenAtual();
+      if (!token) throw new Error("Conecte com um token primeiro.");
+
+      const resposta = await requisicao(url, token, opcoes);
 
       if (resposta.status === 401) throw new Error("Token inválido ou expirado.");
-      if (resposta.status === 403) throw new Error("Token sem permissão para este repositório.");
+      if (resposta.status === 403) throw new Error("Token sem permissão para esta ação.");
+      if (resposta.status === 404) throw new Error("Arquivo ou repositório não encontrado com este token.");
       return resposta;
+    }
+
+    function mostrarEditor() {
+      $("secao-token").classList.add("oculto");
+      $("secao-editor").classList.remove("oculto");
+      carregar();
+    }
+
+    function mostrarConexao() {
+      $("secao-editor").classList.add("oculto");
+      $("secao-token").classList.remove("oculto");
     }
 
     // =============================
@@ -328,7 +408,7 @@
       limparMensagem($("msg-editor"));
 
       try {
-        const resposta = await chamarApi({}, `${API}?ref=${BRANCH}`);
+        const resposta = await chamarApi({}, `${API_ARQUIVO}?ref=${BRANCH}`);
         if (!resposta.ok) throw new Error(`Erro ${resposta.status} ao carregar ${ARQUIVO}.`);
 
         const dados = await resposta.json();
@@ -348,10 +428,8 @@
     // =============================
     // Copia o que está nos campos para o estado antes de qualquer mudança estrutural
     function sincronizarDoDOM() {
-      const campos = document.querySelectorAll("#lista-editor input[data-i]");
-      campos.forEach(campo => {
-        const i = Number(campo.dataset.i);
-        estado.atual[i] = campo.value.trim();
+      document.querySelectorAll("#lista-editor input[data-i]").forEach(campo => {
+        estado.atual[Number(campo.dataset.i)] = campo.value.trim();
       });
     }
 
@@ -429,14 +507,12 @@
       const msg = $("msg-editor");
       const botao = $("btn-salvar");
 
-      // Valida tudo antes de enviar
       const invalidos = estado.atual.filter(l => !urlValida(l));
       if (invalidos.length) {
         mostrarMensagem(msg, `Há ${invalidos.length} link(s) inválido(s). Corrija antes de salvar.`, "erro");
         return;
       }
 
-      // Remove vazios e duplicados
       const final = [...new Set(estado.atual.map(l => l.trim()).filter(Boolean))];
       const conteudo = final.join("\n") + "\n";
 
@@ -480,32 +556,35 @@
     }
 
     // =============================
-    // 🔐 CONEXÃO
+    // 🔌 CONEXÃO
     // =============================
     async function conectar() {
       const campo = $("token");
       const token = campo.value.trim();
       const msg = $("msg-token");
+      const botao = $("btn-conectar");
 
       if (!token) {
         mostrarMensagem(msg, "Cole o token antes de conectar.", "erro");
         return;
       }
 
-      try { sessionStorage.setItem(CHAVE_TOKEN, token); } catch { /* ignora */ }
-      campo.value = "";
+      botao.disabled = true;
+      mostrarMensagem(msg, "Validando token...", "ok");
 
-      const teste = await chamarApi({}, `https://api.github.com/repos/${OWNER}/${REPO}`).catch(err => err);
-      if (teste instanceof Error || !teste.ok) {
-        try { sessionStorage.removeItem(CHAVE_TOKEN); } catch { /* ignora */ }
-        mostrarMensagem(msg, teste instanceof Error ? teste.message : `Erro ${teste.status} ao conectar.`, "erro");
+      const resultado = await validarToken(token);
+      campo.value = "";
+      botao.disabled = false;
+
+      if (!resultado.ok) {
+        apagarToken();
+        mostrarMensagem(msg, resultado.motivo, "erro");
         return;
       }
 
+      guardarToken(token);
       limparMensagem(msg);
-      $("secao-token").classList.add("oculto");
-      $("secao-editor").classList.remove("oculto");
-      carregar();
+      mostrarEditor();
     }
 
     // =============================
@@ -524,7 +603,6 @@
 
     $("btn-salvar").addEventListener("click", salvar);
 
-    // Delegação: remover e marcar alterações
     $("lista-editor").addEventListener("click", e => {
       const botao = e.target.closest("[data-remover]");
       if (botao) removerLink(Number(botao.dataset.remover));
@@ -535,12 +613,23 @@
       atualizarResumo();
     });
 
-    // Se já houver token na sessão, entra direto
-    if (tokenAtual()) {
-      $("secao-token").classList.add("oculto");
-      $("secao-editor").classList.remove("oculto");
-      carregar();
-    }
+    // =============================
+    // 🏁 INÍCIO
+    // Token guardado na sessão também passa pela validação antes de liberar o editor
+    // =============================
+    (async () => {
+      const guardado = tokenAtual();
+      if (!guardado) return;
+
+      const resultado = await validarToken(guardado);
+      if (resultado.ok) {
+        mostrarEditor();
+      } else {
+        apagarToken();
+        mostrarConexao();
+        mostrarMensagem($("msg-token"), `Sessão anterior descartada: ${resultado.motivo}`, "erro");
+      }
+    })();
   </script>
 </body>
 </html>

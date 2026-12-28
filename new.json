@@ -1,5 +1,13 @@
 [
   {
+    "build": "202612281341",
+    "data": "28/12/2026, 13h41min",
+    "autor": "Nelson Ferreira",
+    "mensagem": "chore: atualiza links.txt pelo painel admin",
+    "execucao": "37",
+    "branch": "main"
+  },
+  {
     "build": "202612281236",
     "data": "28/12/2026, 12h36min",
     "autor": "Nelson Ferreira",

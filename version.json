@@ -1,8 +1,8 @@
 {
-  "build": "202612281236",
-  "data": "28/12/2026, 12h36min",
+  "build": "202612281341",
+  "data": "28/12/2026, 13h41min",
   "autor": "Nelson Ferreira",
-  "mensagem": "Add files via upload",
-  "execucao": "36",
+  "mensagem": "chore: atualiza links.txt pelo painel admin",
+  "execucao": "37",
   "branch": "main"
 }

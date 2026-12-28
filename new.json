@@ -1,5 +1,13 @@
 [
   {
+    "build": "202612272136",
+    "data": "27/12/2026, 21h36min",
+    "autor": "Nelson Ferreira",
+    "mensagem": "Add files via upload",
+    "execucao": "31",
+    "branch": "main"
+  },
+  {
     "build": "202612272120",
     "data": "27/12/2026, 21h20min",
     "autor": "Nelson Ferreira",
@@ -117,14 +125,6 @@
     "autor": "Nelson Ferreira",
     "mensagem": "Update script.js",
     "execucao": "32",
-    "branch": "main"
-  },
-  {
-    "build": "202511051931",
-    "data": "05/11/2025, 16h31min",
-    "autor": "Nelson Ferreira",
-    "mensagem": "Update version.yml",
-    "execucao": "31",
     "branch": "main"
   },
   {

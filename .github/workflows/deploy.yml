@@ -1,10 +1,10 @@
-name: 🚀 Deploy automático para o GitHub Pages (main → gh-pages)
+name: 🚀 Versão, histórico e deploy (main → GitHub Pages)
 
 on:
   push:
     branches:
-      - main     # publica sempre que houver atualização no main
-  workflow_dispatch:  # também pode rodar manualmente pelo Actions
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -12,7 +12,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: "pages"
+  group: pages
   cancel-in-progress: true
 
 jobs:
@@ -23,20 +23,89 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: 📥 Checkout código do main
+      - name: 📥 Checkout do código
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: 🏗️ Preparar build estático
+      - name: 🧾 Gerar version.json e atualizar new.json
+        id: meta
+        env:
+          RUN_NUMBER: ${{ github.run_number }}
+          REF_NAME: ${{ github.ref_name }}
         run: |
-          echo "🔧 Preparando build..."
-          mkdir public
-          shopt -s extglob
-          cp -r !(public|.git|.github) public/
-          echo "✅ Build pronto para deploy!"
+          set -euo pipefail
 
-      - name: 📦 Upload dos arquivos
+          BUILD=$(TZ=America/Sao_Paulo date +'%Y%m%d%H%M')
+          DATA=$(TZ=America/Sao_Paulo date +'%d/%m/%Y, %Hh%Mmin')
+          AUTOR=$(git log -1 --pretty=format:'%an')
+          MENSAGEM=$(git log -1 --pretty=format:'%s')
+
+          NOVO=$(jq -n \
+            --arg build "$BUILD" \
+            --arg data "$DATA" \
+            --arg autor "$AUTOR" \
+            --arg mensagem "$MENSAGEM" \
+            --arg execucao "$RUN_NUMBER" \
+            --arg branch "$REF_NAME" \
+            '{build: $build, data: $data, autor: $autor, mensagem: $mensagem, execucao: $execucao, branch: $branch}')
+
+          echo "$NOVO" | jq . > version.json
+
+          # Histórico: sem duplicar a mesma execução e limitado a 50 registros
+          [ -f new.json ] || echo '[]' > new.json
+          jq --argjson novo "$NOVO" --arg execucao "$RUN_NUMBER" \
+            '([$novo] + map(select(.execucao != $execucao)))[0:50]' new.json > new.tmp
+          mv new.tmp new.json
+
+          echo "build=$BUILD" >> "$GITHUB_OUTPUT"
+          echo "✅ version.json gerado (build $BUILD)"
+
+      - name: 💾 Registrar histórico no main
+        if: github.ref == 'refs/heads/main'
+        env:
+          BUILD: ${{ steps.meta.outputs.build }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add version.json new.json
+          if git diff --cached --quiet; then
+            echo "Sem alterações no histórico"
+            exit 0
+          fi
+
+          git commit -m "chore: registra build ${BUILD} [skip ci]"
+          git pull --rebase origin "$REF_NAME"
+          git push origin "HEAD:$REF_NAME"
+
+      - name: 🏗️ Montar site estático
+        env:
+          BUILD: ${{ steps.meta.outputs.build }}
+        run: |
+          set -euo pipefail
+          rm -rf public
+          mkdir public
+
+          rsync -a \
+            --exclude='/.git/' \
+            --exclude='/.github/' \
+            --exclude='/public/' \
+            --exclude='/README.md' \
+            ./ public/
+
+          # Fallback offline gerado a partir do links.txt (evita duplicação manual)
+          cp public/links.txt public/linksoff.txt
+
+          # Muda o service worker a cada deploy para o navegador atualizar o cache
+          sed -i "s/__BUILD__/${BUILD}/" public/service-worker.js
+
+          echo "📦 Arquivos publicados:"
+          ls -la public
+
+      - name: 📦 Upload do artefato
         uses: actions/upload-pages-artifact@v3
         with:
           path: ./public
@@ -45,12 +114,13 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
-      - name: ✅ Resumo final do deploy
+      - name: ✅ Resumo do deploy
+        env:
+          BUILD: ${{ steps.meta.outputs.build }}
+          URL: ${{ steps.deployment.outputs.page_url }}
         run: |
-          echo ""
-          echo "==========================================="
-          echo "✅ DEPLOY CONCLUÍDO COM SUCESSO!"
-          echo "📦 Branch: gh-pages"
-          echo "🕒 Data: $(TZ='America/Sao_Paulo' date +'%d/%m/%Y, %Hh%Mmin')"
-          echo "🌍 URL: ${{ steps.deployment.outputs.page_url }}"
-          echo "==========================================="
+          {
+            echo "### ✅ Deploy concluído"
+            echo "- **Build:** $BUILD"
+            echo "- **URL:** $URL"
+          } >> "$GITHUB_STEP_SUMMARY"

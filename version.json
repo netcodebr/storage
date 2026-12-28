@@ -1,8 +1,8 @@
 {
-  "build": "202612272157",
-  "data": "27/12/2026, 21h57min",
+  "build": "202612281236",
+  "data": "28/12/2026, 12h36min",
   "autor": "Nelson Ferreira",
-  "mensagem": "Update deploy workflow to include linksoff.txt",
-  "execucao": "35",
+  "mensagem": "Add files via upload",
+  "execucao": "36",
   "branch": "main"
 }

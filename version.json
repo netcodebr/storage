@@ -1,8 +1,8 @@
 {
-  "build": "202612272152",
-  "data": "27/12/2026, 21h52min",
+  "build": "202612272157",
+  "data": "27/12/2026, 21h57min",
   "autor": "Nelson Ferreira",
-  "mensagem": "chore: atualiza links.txt pelo painel admin",
-  "execucao": "34",
+  "mensagem": "Update deploy workflow to include linksoff.txt",
+  "execucao": "35",
   "branch": "main"
 }

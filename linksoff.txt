@@ -1,5 +1,8 @@
-https://netcodebr.github.io/online/iptv2026
-https://netcodebr.github.io/online/radio4fm
-https://netcodebr.github.io/online/radiofm
-https://netcodebr.github.io/online/solbrasil
-https://netcodebr.github.io/online/conversorpdfpptx
+https://netcodebr.github.io/burguer/cardapio/
+https://netcodebr.github.io/online/iptv2026/
+https://netcodebr.github.io/online/GBA/
+https://netcodebr.github.io/online/ciclogps/
+https://netcodebr.github.io/online/conversorpdfpptx/
+https://netcodebr.github.io/online/radiofm/
+https://netcodebr.github.io/online/radio4fm/
+https://netcodebr.github.io/online/solbrasil/

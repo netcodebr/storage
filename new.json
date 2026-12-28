@@ -1,5 +1,13 @@
 [
   {
+    "build": "202612272157",
+    "data": "27/12/2026, 21h57min",
+    "autor": "Nelson Ferreira",
+    "mensagem": "Update deploy workflow to include linksoff.txt",
+    "execucao": "35",
+    "branch": "main"
+  },
+  {
     "build": "202612272152",
     "data": "27/12/2026, 21h52min",
     "autor": "Nelson Ferreira",
@@ -117,14 +125,6 @@
     "autor": "Nelson Ferreira",
     "mensagem": "Alteração de link.",
     "execucao": "36",
-    "branch": "main"
-  },
-  {
-    "build": "202511052044",
-    "data": "05/11/2025, 17h44min",
-    "autor": "Nelson Ferreira",
-    "mensagem": "Update index.html",
-    "execucao": "35",
     "branch": "main"
   },
   {

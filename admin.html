@@ -228,7 +228,6 @@
     const ARQUIVO = "links.txt";
     const API_REPO = `https://api.github.com/repos/${FULL_NAME}`;
     const API_ARQUIVO = `${API_REPO}/contents/${ARQUIVO}`;
-    const API_MEUS_REPOS = "https://api.github.com/user/repos?per_page=2";
     const CHAVE_TOKEN = "ghToken";
     const PADRAO_TOKEN = /^github_pat_[A-Za-z0-9_]{20,}$/;
 
@@ -328,49 +327,50 @@
       });
     }
 
-    // Valida o token antes de liberar o editor:
+    // Lê a mensagem de erro que o próprio GitHub devolve
+    async function mensagemDoGitHub(resposta) {
+      try {
+        const dados = await resposta.json();
+        return dados.message ? ` (GitHub: ${dados.message})` : "";
+      } catch {
+        return "";
+      }
+    }
+
+    // Confere o token consultando o próprio storage:
     // 1) precisa ser fine-grained;
-    // 2) precisa ver o storage com permissão de escrita;
-    // 3) não pode enxergar nenhum outro repositório.
+    // 2) precisa enxergar netcodebr/storage;
+    // 3) precisa ter permissão de escrita (push) nele.
     async function validarToken(token) {
       if (!PADRAO_TOKEN.test(token)) {
-        return { ok: false, motivo: "Use um token fine-grained (começa com github_pat_). Tokens clássicos não são aceitos." };
+        return { ok: false, motivo: "Use um token fine-grained (começa com github_pat_). Tokens clássicos (ghp_) não são aceitos." };
       }
 
-      let repo;
+      let resposta;
       try {
-        repo = await requisicao(API_REPO, token);
+        resposta = await requisicao(API_REPO, token);
       } catch {
         return { ok: false, motivo: "Não foi possível falar com o GitHub. Verifique a conexão." };
       }
 
-      if (repo.status === 401) return { ok: false, motivo: "Token inválido ou expirado." };
-      if (repo.status === 404) return { ok: false, motivo: "Este token não tem acesso ao repositório storage." };
-      if (!repo.ok) return { ok: false, motivo: `Erro ${repo.status} ao validar o token.` };
+      if (resposta.status === 401) {
+        return { ok: false, motivo: "Token inválido ou expirado." };
+      }
+      if (resposta.status === 404) {
+        return { ok: false, motivo: "Este token não enxerga o repositório netcodebr/storage. Confira se ele foi selecionado na criação." };
+      }
+      if (!resposta.ok) {
+        const detalhe = await mensagemDoGitHub(resposta);
+        return { ok: false, motivo: `Erro ${resposta.status} ao validar o token${detalhe}.` };
+      }
 
-      const dadosRepo = await repo.json();
-      if (dadosRepo.full_name !== FULL_NAME) {
+      const dados = await resposta.json();
+
+      if (dados.full_name !== FULL_NAME) {
         return { ok: false, motivo: "Este token não dá acesso ao repositório storage." };
       }
-      if (dadosRepo.permissions?.push !== true) {
+      if (dados.permissions?.push !== true) {
         return { ok: false, motivo: "Este token não tem permissão de escrita (Contents: Read and write) no storage." };
-      }
-
-      // Lista os repositórios que o token enxerga (pede 2 para saber se há mais de um)
-      let lista;
-      try {
-        const meus = await requisicao(API_MEUS_REPOS, token);
-        if (!meus.ok) return { ok: false, motivo: `Erro ${meus.status} ao conferir os repositórios do token.` };
-        lista = await meus.json();
-      } catch {
-        return { ok: false, motivo: "Não foi possível conferir os repositórios do token." };
-      }
-
-      if (!Array.isArray(lista) || lista.length !== 1 || lista[0].full_name !== FULL_NAME) {
-        return {
-          ok: false,
-          motivo: "Este token dá acesso a outros repositórios. Crie um token limitado somente ao storage."
-        };
       }
 
       return { ok: true };

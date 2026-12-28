@@ -28,7 +28,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: 🧾 Gerar version.json e atualizar new.json
+      - name: 🧾 Gerar version.json, linksoff.txt e atualizar new.json
         id: meta
         env:
           RUN_NUMBER: ${{ github.run_number }}
@@ -52,6 +52,9 @@ jobs:
 
           echo "$NOVO" | jq . > version.json
 
+          # Offline: linksoff.txt do repositório sempre igual ao links.txt atual
+          cp links.txt linksoff.txt
+
           # Histórico: sem duplicar a mesma execução e limitado a 50 registros
           [ -f new.json ] || echo '[]' > new.json
           jq --argjson novo "$NOVO" --arg execucao "$RUN_NUMBER" \
@@ -59,9 +62,9 @@ jobs:
           mv new.tmp new.json
 
           echo "build=$BUILD" >> "$GITHUB_OUTPUT"
-          echo "✅ version.json gerado (build $BUILD)"
+          echo "✅ version.json, linksoff.txt e new.json atualizados (build $BUILD)"
 
-      - name: 💾 Registrar histórico no main
+      - name: 💾 Registrar arquivos no main
         if: github.ref == 'refs/heads/main'
         env:
           BUILD: ${{ steps.meta.outputs.build }}
@@ -71,9 +74,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add version.json new.json
+          git add version.json new.json linksoff.txt
           if git diff --cached --quiet; then
-            echo "Sem alterações no histórico"
+            echo "Sem alterações nos arquivos de controle"
             exit 0
           fi
 
@@ -95,9 +98,6 @@ jobs:
             --exclude='/public/' \
             --exclude='/README.md' \
             ./ public/
-
-          # Fallback offline gerado a partir do links.txt (evita duplicação manual)
-          cp public/links.txt public/linksoff.txt
 
           # Muda o service worker a cada deploy para o navegador atualizar o cache
           sed -i "s/__BUILD__/${BUILD}/" public/service-worker.js

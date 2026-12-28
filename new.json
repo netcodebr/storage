@@ -1,5 +1,13 @@
 [
   {
+    "build": "202612272152",
+    "data": "27/12/2026, 21h52min",
+    "autor": "Nelson Ferreira",
+    "mensagem": "chore: atualiza links.txt pelo painel admin",
+    "execucao": "34",
+    "branch": "main"
+  },
+  {
     "build": "202612272146",
     "data": "27/12/2026, 21h46min",
     "autor": "Nelson Ferreira",
@@ -117,14 +125,6 @@
     "autor": "Nelson Ferreira",
     "mensagem": "Update index.html",
     "execucao": "35",
-    "branch": "main"
-  },
-  {
-    "build": "202511052042",
-    "data": "05/11/2025, 17h42min",
-    "autor": "Nelson Ferreira",
-    "mensagem": "Update index.html",
-    "execucao": "34",
     "branch": "main"
   },
   {

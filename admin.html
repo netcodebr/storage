@@ -43,7 +43,25 @@
       display: flex;
       gap: 0.5rem;
       align-items: center;
+      flex-wrap: wrap;
     }
+
+    .barra-sessao {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--cor-card);
+      border: 1px solid var(--cor-borda);
+      border-radius: 10px;
+      padding: 0.7rem 1rem;
+      margin-bottom: 1rem;
+      font-size: 0.9rem;
+      color: var(--cor-texto-suave);
+    }
+
+    .barra-sessao strong { color: var(--cor-texto); }
 
     input[type="text"],
     input[type="password"],
@@ -87,6 +105,23 @@
     }
 
     button.secundario:hover { background: var(--cor-primaria); }
+
+    button.perigo {
+      background: transparent;
+      border: 1px solid rgba(220, 38, 38, 0.5);
+      color: #fca5a5;
+    }
+
+    button.perigo:hover { background: rgba(220, 38, 38, 0.12); }
+
+    .botao-link {
+      font-size: 0.85rem;
+      color: var(--cor-acento);
+      text-decoration: none;
+      padding: 0.5rem 0.4rem;
+    }
+
+    .botao-link:hover { color: var(--cor-acento-claro); text-decoration: underline; }
 
     .item {
       display: flex;
@@ -177,6 +212,15 @@
 
   <main class="admin">
 
+    <!-- Barra de sessão: aparece somente quando há token válido -->
+    <div id="barra-sessao" class="barra-sessao oculto" role="region" aria-label="Sessão ativa">
+      <span>Conectado a <strong>netcodebr/storage</strong></span>
+      <div class="linha">
+        <a class="botao-link" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer">Gerenciar tokens no GitHub</a>
+        <button class="perigo" id="btn-sair">Sair</button>
+      </div>
+    </div>
+
     <!-- Etapa 1: token -->
     <section id="secao-token" class="bloco">
       <h2>1. Conectar ao GitHub</h2>
@@ -187,7 +231,8 @@
       </div>
       <p class="aviso-seguranca">
         Use um token fine-grained com <strong>Contents: Read and write</strong>, limitado somente ao repositório <strong>netcodebr/storage</strong>.
-        Ele fica apenas nesta aba e some ao fechá-la.
+        Ele fica apenas nesta aba e some ao fechá-la. Para invalidar um token de vez, revogue-o em
+        <a class="botao-link" href="https://github.com/settings/personal-access-tokens" target="_blank" rel="noopener noreferrer" style="padding:0">GitHub → Settings → Developer settings</a>.
       </p>
       <div id="msg-token" class="mensagem" role="status"></div>
     </section>
@@ -301,7 +346,7 @@
     }
 
     // =============================
-    // 🔐 TOKEN
+    // 🔐 TOKEN E SESSÃO
     // =============================
     function tokenAtual() {
       try { return sessionStorage.getItem(CHAVE_TOKEN); } catch { return null; }
@@ -318,6 +363,7 @@
     async function requisicao(url, token, opcoes = {}) {
       return fetch(url, {
         ...opcoes,
+        cache: "no-store",
         headers: {
           "Accept": "application/vnd.github+json",
           "Authorization": `Bearer ${token}`,
@@ -354,7 +400,7 @@
       }
 
       if (resposta.status === 401) {
-        return { ok: false, motivo: "Token inválido ou expirado." };
+        return { ok: false, motivo: "Token inválido, expirado ou revogado." };
       }
       if (resposta.status === 404) {
         return { ok: false, motivo: "Este token não enxerga o repositório netcodebr/storage. Confira se ele foi selecionado na criação." };
@@ -383,21 +429,42 @@
 
       const resposta = await requisicao(url, token, opcoes);
 
-      if (resposta.status === 401) throw new Error("Token inválido ou expirado.");
+      if (resposta.status === 401) throw new Error("Token inválido ou expirado. Conecte novamente.");
       if (resposta.status === 403) throw new Error("Token sem permissão para esta ação.");
       if (resposta.status === 404) throw new Error("Arquivo ou repositório não encontrado com este token.");
       return resposta;
     }
 
+    function atualizarBarraSessao(conectado) {
+      $("barra-sessao").classList.toggle("oculto", !conectado);
+    }
+
     function mostrarEditor() {
       $("secao-token").classList.add("oculto");
       $("secao-editor").classList.remove("oculto");
+      atualizarBarraSessao(true);
       carregar();
     }
 
     function mostrarConexao() {
       $("secao-editor").classList.add("oculto");
       $("secao-token").classList.remove("oculto");
+      atualizarBarraSessao(false);
+    }
+
+    // Encerra a sessão: apaga o token e limpa a tela
+    function sair({ perguntar = true } = {}) {
+      if (perguntar && alterado() && !confirm("Há alterações não salvas. Sair mesmo assim?")) return;
+
+      apagarToken();
+      estado.sha = null;
+      estado.original = [];
+      estado.atual = [];
+      $("lista-editor").innerHTML = "";
+      $("novo-link").value = "";
+      $("token").value = "";
+      limparMensagem($("msg-editor"));
+      mostrarConexao();
     }
 
     // =============================
@@ -517,8 +584,22 @@
       const conteudo = final.join("\n") + "\n";
 
       botao.disabled = true;
-      botao.textContent = "Salvando...";
+      botao.textContent = "Verificando token...";
       limparMensagem(msg);
+
+      // Revalida antes de gravar: o token pode ter sido revogado ou trocado desde o login
+      const token = tokenAtual();
+      const checagem = token ? await validarToken(token) : { ok: false, motivo: "Conecte com um token primeiro." };
+      if (!checagem.ok) {
+        botao.textContent = "Salvar e publicar";
+        atualizarResumo();
+        apagarToken();
+        mostrarConexao();
+        mostrarMensagem($("msg-token"), `Sessão encerrada: ${checagem.motivo}`, "erro");
+        return;
+      }
+
+      botao.textContent = "Salvando...";
 
       try {
         const resposta = await chamarApi({
@@ -592,6 +673,8 @@
     // =============================
     $("btn-conectar").addEventListener("click", conectar);
     $("token").addEventListener("keydown", e => { if (e.key === "Enter") conectar(); });
+
+    $("btn-sair").addEventListener("click", () => sair());
 
     $("btn-adicionar").addEventListener("click", adicionarLink);
     $("novo-link").addEventListener("keydown", e => { if (e.key === "Enter") adicionarLink(); });

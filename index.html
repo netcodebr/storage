@@ -1,26 +1,29 @@
 <!DOCTYPE html>
-<html lang="pt-br">
+<html lang="pt-BR">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Ambiente de Projetos e Aplicações</title>
+  <meta name="description" content="Catálogo centralizado de ferramentas, aplicações e sistemas corporativos.">
+  <meta name="theme-color" content="#004aad">
 
   <!-- 📱 PWA -->
   <link rel="manifest" href="manifest.webmanifest">
-  <meta name="theme-color" content="#004aad">
-  <link rel="icon" type="image/png" href="icons/icon-96.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="icons/icon-96.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
 
   <!-- 🎨 Estilos -->
   <link rel="stylesheet" href="style.css">
 
-  <!-- ⚡ Alertas -->
-  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+  <!-- ⚡ Alertas (defer mantém a ordem de execução antes do script.js) -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11" defer></script>
 </head>
 
 <body>
   <header>
     <div class="logo-area">
-      <img src="icons/icon-96.png" alt="Logo" class="logo">
+      <img src="icons/icon-96.png" alt="Logo" class="logo" width="42" height="42">
       <h1>Ambiente de Projetos e Aplicações</h1>
     </div>
   </header>
@@ -29,18 +32,22 @@
     <h2>Catálogo centralizado de ferramentas, aplicações e sistemas corporativos.</h2>
   </section>
 
-  <main id="lista" class="lista">
-    <p class="mensagem-carregando">Carregando aplicações...</p>
+  <main id="lista" class="lista" aria-live="polite">
+    <p class="mensagem-carregando" role="status">Carregando aplicações...</p>
   </main>
+
+  <noscript>
+    <p class="aviso">Ative o JavaScript para carregar o catálogo.</p>
+  </noscript>
 
   <footer>
     <p id="versao">Versão — carregando...</p>
-    <p id="status-rede" class="online">🟢 Online</p>
+    <p id="status-rede" class="online" role="status">🟢 Online</p>
   </footer>
 
   <!-- 🔔 Toast flutuante de status -->
-  <div class="update-banner" id="toast-status">🟢 Conectado à Internet</div>
+  <div class="update-banner" id="toast-status" role="status" aria-live="polite">🟢 Conectado à Internet</div>
 
-  <script src="script.js"></script>
+  <script src="script.js" defer></script>
 </body>
 </html>

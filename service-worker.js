@@ -1,133 +1,117 @@
 // =============================
-// ⚙️ SERVICE WORKER — Repositório PWA Profissional
-// Estratégia: Rede primeiro, fallback pro cache
-// version.json sempre vem da rede (sem cache)
+// ⚙️ SERVICE WORKER — Repositório PWA
+// Estratégia: rede primeiro, cache como fallback offline.
+// version.json sempre vem direto da rede.
+// O deploy.yml substitui __BUILD__ a cada publicação, o que muda
+// os bytes do arquivo e faz o navegador instalar a nova versão.
 // =============================
 
-// Gera código de versão fixo (baseado na data de build)
-const agora = new Date();
-const versaoCodigo = agora
-  .toISOString()
-  .slice(0, 16)
-  .replace(/[-:T]/g, "")
-  .slice(0, 12); // Exemplo: 202511061245
+const BUILD = "__BUILD__";
+const PREFIXO_CACHE = "repositorio-";
+const CACHE = `${PREFIXO_CACHE}${BUILD}`;
 
-const dia = String(agora.getDate()).padStart(2, "0");
-const mes = String(agora.getMonth() + 1).padStart(2, "0");
-const ano = agora.getFullYear();
-const hora = String(agora.getHours()).padStart(2, "0");
-const min = String(agora.getMinutes()).padStart(2, "0");
-const dataLegivel = `${dia}/${mes}/${ano}, ${hora}h${min}min (Horário de Brasília)`;
-
-// Nome do cache principal
-const CACHE_NAME = "repositorio-cache-" + versaoCodigo;
-
-// Lista de arquivos essenciais (cache básico para modo offline)
-const ASSETS = [
+const ARQUIVOS_ESSENCIAIS = [
   "./",
   "./index.html",
   "./style.css",
   "./script.js",
   "./links.txt",
+  "./linksoff.txt",
   "./manifest.webmanifest",
   "./icons/icon-96.png",
   "./icons/icon-192.png",
-  "./icons/icon-512.png",
-  "./new.json"
+  "./icons/icon-512.png"
 ];
 
-// Instala o SW e adiciona arquivos básicos ao cache
+// =============================
+// 📥 INSTALAÇÃO
+// =============================
 self.addEventListener("install", event => {
-  self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => {
-      return cache.addAll(ASSETS);
-    })
-  );
-});
-
-// Ativa nova versão e remove caches antigos
-self.addEventListener("activate", event => {
-  event.waitUntil(
-    caches.keys().then(keys => {
-      return Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
-      );
-    })
-  );
-  clients.claim();
+  event.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    // allSettled: um arquivo faltando não impede a instalação
+    await Promise.allSettled(ARQUIVOS_ESSENCIAIS.map(url => cache.add(url)));
+    await self.skipWaiting();
+  })());
 });
 
 // =============================
-// 🔄 Fetch — Rede primeiro, mas:
-// version.json -> sempre rede
-// links.txt -> sempre rede se possível
-// demais arquivos -> cache se offline
+// 🧹 ATIVAÇÃO — remove caches antigos do projeto
+// =============================
+self.addEventListener("activate", event => {
+  event.waitUntil((async () => {
+    const chaves = await caches.keys();
+    await Promise.all(
+      chaves
+        .filter(k => k.startsWith(PREFIXO_CACHE) && k !== CACHE)
+        .map(k => caches.delete(k))
+    );
+    await self.clients.claim();
+  })());
+});
+
+// =============================
+// 🔄 FETCH
 // =============================
 self.addEventListener("fetch", event => {
   const req = event.request;
+
+  // Só intercepta GET (POST e similares passam direto)
+  if (req.method !== "GET") return;
+
   const url = new URL(req.url);
 
-  // Sempre buscar o version.json direto da rede (sem cache)
-  if (url.pathname.endsWith("/version.json")) {
-    event.respondWith(fetch(req).catch(() => caches.match(req)));
-    return;
-  }
+  // Recursos de outras origens (CDNs) seguem sem interferência
+  if (url.origin !== self.location.origin) return;
 
-  // Buscar sempre o links.txt direto da rede (pra refletir novos projetos)
-  if (url.pathname.endsWith("/links.txt")) {
+  // version.json: sempre da rede; cache só como última opção
+  if (url.pathname.endsWith("/version.json")) {
     event.respondWith(
-      fetch(req)
-        .then(response => {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then(cache => cache.put(req, clone));
-          return response;
-        })
-        .catch(() => caches.match(req))
+      fetch(req, { cache: "no-store" }).catch(() => caches.match(req))
     );
     return;
   }
 
-  // Estratégia geral: rede primeiro, fallback pro cache
-  event.respondWith(
-    fetch(req)
-      .then(response => {
-        const clone = response.clone();
-        caches.open(CACHE_NAME).then(cache => cache.put(req, clone));
-        return response;
-      })
-      .catch(async () => {
-        const cachedResponse = await caches.match(req);
-        return (
-          cachedResponse ||
-          new Response("Offline - conteúdo não disponível", {
-            headers: { "Content-Type": "text/plain; charset=utf-8" }
-          })
-        );
-      })
-  );
+  event.respondWith(redePrimeiro(req, event));
 });
 
-// =============================
-// 📤 Comunicação com o front-end
-// =============================
-self.addEventListener("message", event => {
-  if (event.data && event.data.type === "GET_VERSION") {
-    event.source.postMessage({
-      type: "VERSION",
-      versao: versaoCodigo,
-      data: dataLegivel
+async function redePrimeiro(req, event) {
+  const cache = await caches.open(CACHE);
+
+  try {
+    const resposta = await fetch(req);
+    if (resposta.ok) {
+      event.waitUntil(cache.put(req, resposta.clone()));
+    }
+    return resposta;
+  } catch {
+    const emCache = await cache.match(req);
+    if (emCache) return emCache;
+
+    // Navegação offline sem cache específico: entrega a página principal
+    if (req.mode === "navigate") {
+      const index = await cache.match("./index.html");
+      if (index) return index;
+    }
+
+    return new Response("Offline - conteúdo não disponível", {
+      status: 503,
+      headers: { "Content-Type": "text/plain; charset=utf-8" }
     });
   }
+}
 
-  if (event.data && event.data.type === "SKIP_WAITING") {
+// =============================
+// 📤 COMUNICAÇÃO COM O FRONT-END
+// =============================
+self.addEventListener("message", event => {
+  const tipo = event.data?.type;
+
+  if (tipo === "GET_VERSION") {
+    event.source?.postMessage({ type: "VERSION", versao: BUILD });
+  }
+
+  if (tipo === "SKIP_WAITING") {
     self.skipWaiting();
   }
 });
-
-// =============================
-// 🪵 Log (para debug no console)
-// =============================
-console.log(
-  `[PWA] Service Worker ativo — Versão ${versaoCodigo} — Atualizado em ${dataLegivel}`
-);

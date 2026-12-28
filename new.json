@@ -1,5 +1,13 @@
 [
   {
+    "build": "202612272143",
+    "data": "27/12/2026, 21h43min",
+    "autor": "Nelson Ferreira",
+    "mensagem": "Change greeting from 'Hello' to 'Goodbye'",
+    "execucao": "32",
+    "branch": "main"
+  },
+  {
     "build": "202612272136",
     "data": "27/12/2026, 21h36min",
     "autor": "Nelson Ferreira",
@@ -117,14 +125,6 @@
     "autor": "Nelson Ferreira",
     "mensagem": "Update version.json",
     "execucao": "33",
-    "branch": "main"
-  },
-  {
-    "build": "202511052033",
-    "data": "05/11/2025, 17h33min",
-    "autor": "Nelson Ferreira",
-    "mensagem": "Update script.js",
-    "execucao": "32",
     "branch": "main"
   },
   {
